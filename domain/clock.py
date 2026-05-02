@@ -1,7 +1,7 @@
 """
 Module: domain.clock
-Purpose: Independent time management and index tracking for the simulation.
-Dependencies: logging
+Purpose: Time management with Grade Period countdown logic.
+Dependencies: logging, numpy
 """
 
 import logging
@@ -18,15 +18,9 @@ class SimulationClock:
     """
     
     def __init__(self, total_ticks: int):
-        """
-        Initialize the clock.
-        
-        Args:
-            total_ticks: Maximum index in the market data array.
-        """
         self._current_index: int = 0
         self._total_ticks: int = total_ticks
-        self._is_paused: bool = True  # Starts paused by default
+        self._is_paused: bool = True
 
     @property
     def current_index(self) -> int:
@@ -37,30 +31,41 @@ class SimulationClock:
         return self._is_paused
 
     def tick(self) -> bool:
-        """
-        Advances the simulation time by one index if not paused.
-        
-        Returns:
-            bool: True if tick was successful, False otherwise.
-        """
+        """Advance time by one step if not paused."""
         if self._is_paused:
             return False
         
         if self._current_index < self._total_ticks - 1:
             self._current_index += 1
             return True
-        
-        logger.info("Clock: Reached end of market data.")
         return False
 
     def pause(self) -> None:
-        """Stops the time progression."""
-        if not self._is_paused:
-            self._is_paused = True
-            logger.info(f"Clock: Simulation paused at index {self._current_index}")
+        self._is_paused = True
 
     def resume(self) -> None:
-        """Resumes the time progression."""
-        if self._is_paused:
-            self._is_paused = False
-            logger.info(f"Clock: Simulation resumed at index {self._current_index}")
+        self._is_paused = False
+
+    def get_time_remaining(self, timestamps) -> str:
+        """
+        Calculates time remaining until the end of the data set.
+        
+        Args:
+            timestamps: NumPy array of datetime64[ns]
+            
+        Returns: 
+            String formatted as 'Xd Xh Xm'
+        """
+        current_ts = timestamps[self._current_index]
+        last_ts = timestamps[-1]
+        
+        # Calculate difference in minutes using numpy operations
+        diff_minutes = (last_ts - current_ts).astype('timedelta64[m]').astype(int)
+        
+        days = diff_minutes // (24 * 60)
+        hours = (diff_minutes % (24 * 60)) // 60
+        minutes = diff_minutes % 60
+        
+        if days > 0:
+            return f"{days}d {hours:02d}h {minutes:02d}m"
+        return f"{hours:02d}h {minutes:02d}m"
